@@ -3,7 +3,7 @@
 Mappings between CVEs and CVSS vectors are found in one of two locations:
 
 - [CNA container](#cna-container): added by CNA (CVE Numbering Authority) 
-- [ADP container](#adp-container): added by ADP (Automated Data Provider) (e.g. CISA ADP Vulnrichment) 
+- [ADP container](#adp-container): added by ADP (Automated Data Provider) (e.g. CISA ADP [Vulnrichment](https://github.com/cisagov/vulnrichment)) 
 
 | Container | CVSS version | Example | CVEs with this vector type |
 |---|---|---|---|
@@ -19,6 +19,13 @@ Mappings between CVEs and CVSS vectors are found in one of two locations:
 > Built on 2026-12-31 from a copy of [CVEProject/cvelistV5](https://github.com/CVEProject/cvelistV5) last updated on 2026-12-24.
 
 ## CNA container
+
+The CNA container is added by the CNA (CVE Numbering Authority) and contains CVSS vectors provided by the CNA for the corresponding CVE.
+
+- [CNA container - CVSS 4.0 vectors](#cna-container---cvss-4-0-vectors)
+- [CNA container - CVSS 3.1 vectors](#cna-container---cvss-3-1-vectors)
+- [CNA container - CVSS 3.0 vectors](#cna-container---cvss-3-0-vectors)
+- [CNA container - CVSS 2.0 vectors](#cna-container---cvss-2-0-vectors)
 
 ### CNA container - CVSS 4.0 vectors
 
@@ -207,6 +214,9 @@ Mappings between CVEs and CVSS vectors are found in one of two locations:
 ```
 
 ## ADP container
+
+- [ADP container - CVSS 4.0 vectors](#adp-container---cvss-4-0-vectors)
+- [ADP container - CVSS 3.1 vectors](#adp-container---cvss-3-1-vectors)
 
 ### ADP container - CVSS 4.0 vectors
 
