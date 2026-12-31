@@ -102,15 +102,42 @@ def extract_options(f):
     return f
 
 
+def metric_value_options(f):
+    """
+    Options for metric values, shared by the commands that expand vectors
+    """
+    options = [
+        click.option('--include-not-defined/--drop-not-defined', default=DEFAULT_INCLUDE_NOT_DEFINED),
+        click.option('--lowercase-metric-values/--no-lowercase-metric-values', type=bool, default=DEFAULT_LOWERCASE_METRIC_VALUES),
+        click.option('--hyphenate-metric-values/--no-hyphenate-metric-values', type=bool, default=DEFAULT_HYPHENATE_METRIC_VALUES),
+    ]
+    for option in reversed(options):
+        f = option(f)
+    return f
+
+
 @main_group.command('extract-cve-to-cvss-mappings')
 @extract_options
 @click.option('--include-cves/--no-cves', default=True, show_default=True, help='Include CVE IDs. Without them, only unique vectors are output, like extract-cvss-vectors')
-def extract_cve_to_cvss_mappings(include_cves: bool, **options):
+@click.option('--expand/--no-expand', default=False, show_default=True, help='Include the metrics, scores, and severities of each vector as columns (except in text output)')
+@metric_value_options
+def extract_cve_to_cvss_mappings(
+        include_cves: bool,
+        expand: bool,
+        include_not_defined: bool,
+        lowercase_metric_values: bool,
+        hyphenate_metric_values: bool,
+        **options):
     """
     Extract CVE IDs and their CVSS vectors from CVEProject/cvelistV5
     """
     columns = ['cvss_version', 'cvss_vector']
-    extract(['cve_id', *columns] if include_cves else columns, **options)
+    expand_options = {
+        'include_not_defined': include_not_defined,
+        'lowercase_metric_values': lowercase_metric_values,
+        'hyphenate_metric_values': hyphenate_metric_values,
+    }
+    extract(['cve_id', *columns] if include_cves else columns, expand_options=expand_options if expand else None, **options)
 
 
 @main_group.command('extract-cve-ids')
@@ -140,9 +167,12 @@ def extract(
         one_file_per_version: bool,
         max_cves: int | None,
         max_cvss_vectors: int | None,
-        max_processes: int | None):
+        max_processes: int | None,
+        expand_options: dict | None = None):
     """
     Write the given columns of each mapping, without duplicate rows
+
+    If expand_options is provided, the vector in each row is also expanded into columns, except in text output.
     """
     if output_format is None:
         # The output path is a directory when creating one file per version, so it has no file extension
@@ -166,6 +196,7 @@ def extract(
     # Text output has no header, and the version can already be told from the vector
     if output_format == 'text':
         columns = [c for c in columns if c != 'cvss_version']
+        expand_options = None
 
     mappings = extractor.read_cve_to_cvss_mappings_from_cvelistv5(
         repo_path,
@@ -174,16 +205,22 @@ def extract(
         max_cvss_vectors=max_cvss_vectors,
         max_workers=max_processes,
     )
+
+    def get_rows(mappings: list[extractor.CveToCvssMapping]) -> list[dict]:
+        rows = get_unique_rows(mappings, columns)
+        return rows if expand_options is None else expand_rows(rows, **expand_options)
+
     try:
         if one_file_per_version:
             os.makedirs(output_path, exist_ok=True)
             extension = EXTRACT_OUTPUT_FORMATS[output_format]
+            prefix = 'cvss' if expand_options is None else 'expanded-cvss'
             for version in extractor.CVSS_VERSION_KEYS:
-                rows = get_unique_rows([m for m in mappings if m.cvss_version == version], columns)
+                rows = get_rows([m for m in mappings if m.cvss_version == version])
                 if rows:
-                    write_output(rows, os.path.join(output_path, f'cvss-{version}-vectors.{extension}'), output_format)
+                    write_output(rows, os.path.join(output_path, f'{prefix}-{version}-vectors.{extension}'), output_format)
         else:
-            write_output(get_unique_rows(mappings, columns), output_path, output_format)
+            write_output(get_rows(mappings), output_path, output_format)
     except OSError as e:
         if output_path is None:
             raise
@@ -198,14 +235,30 @@ def get_unique_rows(mappings: list[extractor.CveToCvssMapping], columns: list[st
     return [dict(zip(columns, row)) for row in rows]
 
 
+def expand_rows(rows: list[dict], **options) -> list[dict]:
+    """
+    Add the metrics, scores, and severities of the vector in each row as extra keys
+    """
+    # Many CVEs share the same vector, so only expand each one once
+    expanded = {}
+    for row in rows:
+        vector = row['cvss_vector']
+        if vector not in expanded:
+            try:
+                o = expand_cvss_vector(vector, **options)
+            except CVSSError as e:
+                raise click.ClickException(f"{row.get('cve_id', 'Invalid vector')}: {e}")
+            # Rows already have the version and vector
+            expanded[vector] = {k: v for k, v in o.items() if k not in ('version', 'vector_string')}
+    return [row | expanded[row['cvss_vector']] for row in rows]
+
+
 @main_group.command('expand')
 @click.argument('vector', required=False)
 @click.option('-i', '--input-file', type=click.File(encoding='utf-8'), help='Expand a file of vectors into a list, with one vector per line (- for stdin)')
 @click.option('--key-format', type=KeyFormat(), default=SNAKE_CASE if DEFAULT_SNAKECASE else CAMELCASE, help='Format keys like attack_vector (default), attackVector, or "Attack Vector"')
 @click.option('--only-scores', is_flag=True, default=DEFAULT_ONLY_SCORES, help='Only include the version, vector string, and scores')
-@click.option('--include-not-defined/--drop-not-defined', default=DEFAULT_INCLUDE_NOT_DEFINED)
-@click.option('--lowercase-metric-values/--no-lowercase-metric-values', type=bool, default=DEFAULT_LOWERCASE_METRIC_VALUES)
-@click.option('--hyphenate-metric-values/--no-hyphenate-metric-values', type=bool, default=DEFAULT_HYPHENATE_METRIC_VALUES)
+@metric_value_options
 @click.option('--rotate', is_flag=True, help='Output one row per entry, with the columns key and value')
 @click.option('--no-header', is_flag=True, help='Omit the header from CSV output, or blank it in Markdown output')
 @click.option('-o', '--output-file')

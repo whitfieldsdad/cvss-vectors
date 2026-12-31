@@ -11,6 +11,7 @@ yaml = pytest.importorskip('yaml')
 from click.testing import CliRunner
 
 from cvss_vectors.cli import main_group
+from cvss_vectors.expand import expand_cvss_vector
 from cvss_vectors.extractor import CveToCvssMapping, read_cve_to_cvss_mappings_from_file
 from vectors import V2_0, V3_1_LOW_COMPLEXITY, V4_0
 
@@ -41,6 +42,15 @@ MAPPINGS = [
     {'cve_id': 'CVE-2023-1000', 'cvss_version': '2.0', 'cvss_vector': V2_0},
     {'cve_id': 'CVE-2023-1000', 'cvss_version': '3.1', 'cvss_vector': V3_1_LOW_COMPLEXITY},
 ]
+
+
+def expand_mappings(mappings, **options):
+    rows = []
+    for m in mappings:
+        expanded = expand_cvss_vector(m['cvss_vector'], **options)
+        del expanded['version'], expanded['vector_string']
+        rows.append(m | expanded)
+    return rows
 
 
 def run(*args, command='extract-cvss-vectors'):
@@ -138,6 +148,42 @@ def test_mappings_in_other_formats(repo, tmp_path):
     path = tmp_path / 'mappings.parquet'
     assert run_mappings(repo, '-f', 'parquet', '-o', path).exit_code == 0
     assert pl.read_parquet(path).to_dicts() == MAPPINGS
+
+
+def test_expanded_mappings(repo, tmp_path):
+    expected = expand_mappings(MAPPINGS)
+    assert json.loads(run_mappings(repo, '--expand', '-f', 'json').output) == expected
+    assert list(expected[0])[:4] == ['cve_id', 'cvss_version', 'cvss_vector', 'attack_vector']
+    assert not any(isinstance(v, (dict, list)) for row in expected for v in row.values())
+
+    # Versions have different metrics, so tables have a column for each one
+    columns = list(dict.fromkeys(k for row in expected for k in row))
+    csv = run_mappings(repo, '--expand', '-f', 'csv').output
+    assert pl.read_csv(io.StringIO(csv), infer_schema=False).to_dicts() == [
+        {c: str(row[c]) if c in row else None for c in columns} for row in expected
+    ]
+
+    path = tmp_path / 'mappings'
+    assert run_mappings(repo, '--expand', '--one-file-per-version', '-f', 'json', '-o', path).exit_code == 0
+    assert json.loads((path / 'expanded-cvss-4.0-vectors.json').read_text()) == expected[:1]
+
+
+def test_expand_options(repo):
+    args = ['--drop-not-defined', '--hyphenate-metric-values', '--no-lowercase-metric-values']
+    options = {'include_not_defined': False, 'hyphenate_metric_values': True, 'lowercase_metric_values': False}
+
+    assert json.loads(run_mappings(repo, '--expand', '-f', 'json', *args).output) == expand_mappings(MAPPINGS, **options)
+
+
+def test_invalid_vectors_include_the_cve_id(repo):
+    path = repo / 'cves' / '2024/2xxx' / 'CVE-2024-2002.json'
+    metric = {'cvssV3_1': {'version': '3.1', 'vectorString': 'CVSS:3.1/AV:N'}}
+    path.write_text(json.dumps({'cveMetadata': {'cveId': 'CVE-2024-2002'}, 'containers': {'cna': {'metrics': [metric]}}}))
+
+    result = run_mappings(repo, '--expand', '-f', 'json')
+    assert result.exit_code == 1
+    assert 'CVE-2024-2002' in result.output
+    assert run_mappings(repo, '-f', 'json').exit_code == 0
 
 
 @pytest.mark.parametrize('output_format', ['text', 'csv', 'json'])
