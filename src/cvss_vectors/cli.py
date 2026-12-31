@@ -1,9 +1,11 @@
 import json
+import os
 import re
 
 import click
 import polars as pl
 import yaml
+from cvss_vectors import extractor
 from cvss.exceptions import CVSSError
 
 from cvss_vectors.expand import (
@@ -15,7 +17,6 @@ from cvss_vectors.expand import (
     expand_cvss_vector,
 )
 
-
 OUTPUT_FORMATS = [
     'csv',
     'yaml',
@@ -24,6 +25,17 @@ OUTPUT_FORMATS = [
     'markdown',
     'parquet',
 ]
+
+# Output formats for the extract commands, and their file extensions
+EXTRACT_OUTPUT_FORMATS = {
+    'text': 'txt',
+    'csv': 'csv',
+    'yaml': 'yaml',
+    'json': 'json',
+    'jsonl': 'jsonl',
+    'markdown': 'md',
+    'parquet': 'parquet',
+}
 
 # Formats with a header row that can be hidden
 HEADER_FORMATS = ['csv', 'markdown']
@@ -62,6 +74,116 @@ def main_group():
     """
     CVSS vectors
     """
+
+
+def extract_options(f):
+    """
+    Options shared by the extract commands
+    """
+    options = [
+        click.argument('repo_path', type=click.Path(exists=True, file_okay=False)),
+        click.option('-o', '--output-path', help='Output file, or directory if using --one-file-per-version'),
+        click.option('-f', '--output-format', type=click.Choice(list(EXTRACT_OUTPUT_FORMATS)), default='text', show_default=True),
+        click.option('-v', '--cvss-version', 'cvss_versions', type=click.Choice(list(extractor.CVSS_VERSION_KEYS)), multiple=True, help='CVSS version to include (repeatable, default: all)'),
+        click.option('--one-file-per-version', is_flag=True, help='Create one output file per version (e.g. cvss-4.0.txt)'),
+        click.option('--max-cves', type=click.IntRange(min=1), help='Max CVEs to read vectors from, latest first (CVEs without matching vectors are skipped)'),
+        click.option('--max-cvss-vectors', type=click.IntRange(min=1), help='Max unique CVSS vectors to read, latest first'),
+        click.option('--max-processes', type=click.IntRange(min=1), help='Max size of process pool'),
+    ]
+    for option in reversed(options):
+        f = option(f)
+    return f
+
+
+@main_group.command('extract-cve-to-cvss-mappings')
+@extract_options
+@click.option('--include-cves/--no-cves', default=True, show_default=True, help='Include CVE IDs. Without them, only unique vectors are output, like extract-cvss-vectors')
+def extract_cve_to_cvss_mappings(include_cves: bool, **options):
+    """
+    Extract CVE IDs and their CVSS vectors from CVEProject/cvelistV5
+    """
+    columns = ['cvss_version', 'cvss_vector']
+    extract(['cve_id', *columns] if include_cves else columns, **options)
+
+
+@main_group.command('extract-cve-ids')
+@extract_options
+def extract_cve_ids(**options):
+    """
+    Extract the IDs of CVEs with CVSS vectors from CVEProject/cvelistV5
+    """
+    extract(['cve_id'], **options)
+
+
+@main_group.command('extract-cvss-vectors')
+@extract_options
+def extract_cvss_vectors(**options):
+    """
+    Extract unique CVSS vectors from CVEProject/cvelistV5
+    """
+    extract(['cvss_version', 'cvss_vector'], **options)
+
+
+def extract(
+        columns: list[str],
+        repo_path: str,
+        output_path: str | None,
+        output_format: str,
+        cvss_versions: tuple[str, ...],
+        one_file_per_version: bool,
+        max_cves: int | None,
+        max_cvss_vectors: int | None,
+        max_processes: int | None):
+    """
+    Write the given columns of each mapping, without duplicate rows
+    """
+    # Check the options first, since reading every CVE can take a while
+    if not os.path.isdir(os.path.join(repo_path, 'cves')):
+        raise click.BadParameter(f'{repo_path!r} has no cves directory', param_hint='REPO_PATH')
+
+    if one_file_per_version:
+        if output_path is None:
+            raise click.UsageError('--one-file-per-version requires -o/--output-path')
+        if os.path.exists(output_path) and not os.path.isdir(output_path):
+            raise click.UsageError('Output path must be a directory when using --one-file-per-version')
+    elif output_path is not None and os.path.isdir(output_path):
+        raise click.UsageError('Output path must be a file unless using --one-file-per-version')
+    elif output_path is None and output_format == 'parquet':
+        raise click.UsageError('Parquet is a binary format: use -o/--output-path')
+
+    # Text output has no header, and the version can already be told from the vector
+    if output_format == 'text':
+        columns = [c for c in columns if c != 'cvss_version']
+
+    mappings = extractor.read_cve_to_cvss_mappings_from_cvelistv5(
+        repo_path,
+        cvss_versions=cvss_versions,
+        max_cves=max_cves,
+        max_cvss_vectors=max_cvss_vectors,
+        max_workers=max_processes,
+    )
+    try:
+        if one_file_per_version:
+            os.makedirs(output_path, exist_ok=True)
+            extension = EXTRACT_OUTPUT_FORMATS[output_format]
+            for version in extractor.CVSS_VERSION_KEYS:
+                rows = get_unique_rows([m for m in mappings if m.cvss_version == version], columns)
+                if rows:
+                    write_output(rows, os.path.join(output_path, f'cvss-{version}.{extension}'), output_format)
+        else:
+            write_output(get_unique_rows(mappings, columns), output_path, output_format)
+    except OSError as e:
+        if output_path is None:
+            raise
+        raise click.FileError(e.filename or output_path, hint=e.strerror or str(e))
+
+
+def get_unique_rows(mappings: list[extractor.CveToCvssMapping], columns: list[str]) -> list[dict]:
+    """
+    Get the given columns of each mapping, dropping duplicates but otherwise keeping the order
+    """
+    rows = dict.fromkeys(tuple(getattr(m, c) for c in columns) for m in mappings)
+    return [dict(zip(columns, row)) for row in rows]
 
 
 @main_group.command('expand')
