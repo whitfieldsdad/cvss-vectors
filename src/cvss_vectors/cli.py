@@ -130,7 +130,9 @@ def write_output(data: dict | list[dict], output_file: str | None, output_format
         to_dataframe(data).write_parquet(output_file)
         return
 
-    text = format_output(data, output_format, header=header).rstrip('\n') + '\n'
+    text = format_output(data, output_format, header=header).rstrip('\n')
+    if text:
+        text += '\n'
     if output_file is None:
         click.echo(text, nl=False)
     else:
@@ -139,7 +141,14 @@ def write_output(data: dict | list[dict], output_file: str | None, output_format
 
 
 def format_output(data: dict | list[dict], output_format: str, header: bool = True) -> str:
-    if output_format == 'csv':
+    # There are no columns to write if there are no rows
+    if data == [] and output_format in ('csv', 'markdown'):
+        return ''
+
+    if output_format == 'text':
+        rows = data if isinstance(data, list) else [data]
+        return '\n'.join('\t'.join(map(str, row.values())) for row in rows)
+    elif output_format == 'csv':
         return to_dataframe(data).write_csv(include_header=header)
     elif output_format == 'jsonl':
         rows = data if isinstance(data, list) else [data]
@@ -159,8 +168,8 @@ def format_output(data: dict | list[dict], output_format: str, header: bool = Tr
 
 def to_dataframe(data: dict | list[dict]) -> pl.DataFrame:
     if isinstance(data, list):
-        # A column can only have one type, so scores are converted to strings
-        return pl.DataFrame([{**row, 'value': str(row['value'])} for row in data])
+        # A column can only have one type, so values are converted to strings
+        return pl.DataFrame([{k: str(v) for k, v in row.items()} for row in data])
     return pl.DataFrame([data])
 
 
