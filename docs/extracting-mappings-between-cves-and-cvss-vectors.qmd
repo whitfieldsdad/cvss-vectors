@@ -8,8 +8,6 @@ execute:
 jupyter: python3
 ---
 
-<!-- Generated from extracting-mappings-between-cves-and-cvss-vectors.qmd: edit that file instead. See DEVELOPERS.md. -->
-
 ```{python}
 import os
 

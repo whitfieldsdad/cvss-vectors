@@ -1,8 +1,5 @@
-
-
-<!-- Generated from extracting-mappings-between-cves-and-cvss-vectors.qmd: edit that file instead. See DEVELOPERS.md. -->
-
 # Extracting mappings between CVEs and CVSS vectors
+
 
 In [CVEProject/cvelistV5](https://github.com/CVEProject/cvelistV5), mappings between CVEs and CVSS vectors are found in one of two locations:
 
