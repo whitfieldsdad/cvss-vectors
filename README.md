@@ -105,7 +105,15 @@ cvss-vectors extract-cvss-vectors ~/src/CVEProject/cvelistV5 --cvss-version=2.0 
 To automatically split the unique CVSS vectors into separate files for each version, use the `--one-file-per-version` flag:
 
 ```sh
-cvss-vectors extract-cvss-vectors ~/src/CVEProject/cvelistV5 --one-file-per-version -o vectors
+cvss-vectors extract-cvss-vectors ~/src/CVEProject/cvelistV5 --one-file-per-version -o .
+```
+
+### Extract unique CVSS vectors from a local copy of [CVEProject/cvelistV5](https://github.com/CVEProject/cvelistV5) (JSON output, one file per CVSS version)
+
+```sh
+cvss-vectors extract-cvss-vectors ~/src/CVEProject/cvelistV5 \
+    --one-file-per-version -o ~/workspace/cves-to-cvss-vectors/ \
+    --output-format=json
 ```
 
 ### Extract CVE IDs and their CVSS vectors
