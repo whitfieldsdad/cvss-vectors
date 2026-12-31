@@ -87,9 +87,9 @@ def test_one_file_per_version(repo, tmp_path):
 
     assert run(repo, '--one-file-per-version', '-o', path).exit_code == 0
     assert {p.name: p.read_text() for p in path.iterdir()} == {
-        'cvss-2.0.txt': f'{V2_0}\n',
-        'cvss-3.1.txt': f'{V3_1_LOW_COMPLEXITY}\n',
-        'cvss-4.0.txt': f'{V4_0}\n',
+        'cvss-2.0-vectors.txt': f'{V2_0}\n',
+        'cvss-3.1-vectors.txt': f'{V3_1_LOW_COMPLEXITY}\n',
+        'cvss-4.0-vectors.txt': f'{V4_0}\n',
     }
 
 
@@ -152,7 +152,7 @@ def test_one_file_per_version_uses_the_format_extension(repo, tmp_path):
     path = tmp_path / 'mappings'
 
     assert run_mappings(repo, '--one-file-per-version', '-f', 'markdown', '-o', path).exit_code == 0
-    assert sorted(p.name for p in path.iterdir()) == ['cvss-2.0.md', 'cvss-3.1.md', 'cvss-4.0.md']
+    assert sorted(p.name for p in path.iterdir()) == ['cvss-2.0-vectors.md', 'cvss-3.1-vectors.md', 'cvss-4.0-vectors.md']
 
 
 @pytest.mark.parametrize('args, expected', [

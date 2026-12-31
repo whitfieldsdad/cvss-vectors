@@ -85,7 +85,7 @@ def extract_options(f):
         click.option('-o', '--output-path', help='Output file, or directory if using --one-file-per-version'),
         click.option('-f', '--output-format', type=click.Choice(list(EXTRACT_OUTPUT_FORMATS)), default='text', show_default=True),
         click.option('-v', '--cvss-version', 'cvss_versions', type=click.Choice(list(extractor.CVSS_VERSION_KEYS)), multiple=True, help='CVSS version to include (repeatable, default: all)'),
-        click.option('--one-file-per-version', is_flag=True, help='Create one output file per version (e.g. cvss-4.0.txt)'),
+        click.option('--one-file-per-version', is_flag=True, help='Create one output file per version (e.g. cvss-4.0-vectors.txt)'),
         click.option('--max-cves', type=click.IntRange(min=1), help='Max CVEs to read vectors from, latest first (CVEs without matching vectors are skipped)'),
         click.option('--max-cvss-vectors', type=click.IntRange(min=1), help='Max unique CVSS vectors to read, latest first'),
         click.option('--max-processes', type=click.IntRange(min=1), help='Max size of process pool'),
@@ -169,7 +169,7 @@ def extract(
             for version in extractor.CVSS_VERSION_KEYS:
                 rows = get_unique_rows([m for m in mappings if m.cvss_version == version], columns)
                 if rows:
-                    write_output(rows, os.path.join(output_path, f'cvss-{version}.{extension}'), output_format)
+                    write_output(rows, os.path.join(output_path, f'cvss-{version}-vectors.{extension}'), output_format)
         else:
             write_output(get_unique_rows(mappings, columns), output_path, output_format)
     except OSError as e:
