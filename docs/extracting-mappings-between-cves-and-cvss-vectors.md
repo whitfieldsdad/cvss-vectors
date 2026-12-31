@@ -1,5 +1,10 @@
 # Extracting mappings between CVEs and CVSS vectors
 
+Mappings between CVEs and CVSS vectors are found in one of two locations:
+
+- [CNA container](#cna-container): added by CNA (CVE Numbering Authority) 
+- [ADP container](#adp-container): added by ADP (Automated Data Provider) (e.g. CISA ADP Vulnrichment) 
+
 | Container | CVSS version | Example | CVEs with this vector type |
 |---|---|---|---|
 | CNA | 4.0 | CVE-2025-5777 (Citrix NetScaler) | 57,402 |

@@ -77,13 +77,32 @@ To set the output format:
 
 ### Extract unique CVSS vectors from a local copy of [CVEProject/cvelistV5](https://github.com/CVEProject/cvelistV5)
 
-```sh
-cvss-vectors extract-cvss-vectors ~/src/CVEProject/cvelistV5
-```
+[CVEProject/cvelistV5](https://github.com/CVEProject/cvelistV5) is a repository of CVE records in [CVE Record format](https://github.com/CVEProject/cve-schema/blob/main/README.md) with one record per vulnerability.
+
+To shallow clone the repository:
 
 ```sh
-cvss-vectors extract-cvss-vectors ~/src/CVEProject/cvelistV5 -v 4.0 -o vectors.txt
+git clone https://github.com/CVEProject/cvelistV5.git ~/src/CVEProject/cvelistV5 --depth=1
 ```
+
+> As of 2026-12-31 CVEProject/cvelistV5 includes 457,076 vulnerabilities in CVE Record format with one JSON file per vulnerability.
+
+To generate a single text file containing all unique CVSS vectors (i.e. CVSS 2.0, 3.0, 3.1, and 4.0 vectors):
+
+```sh
+cvss-vectors extract-cvss-vectors ~/src/CVEProject/cvelistV5 -o unique_vectors.txt
+```
+
+To generate separate text files for each CVSS version:
+
+```sh
+cvss-vectors extract-cvss-vectors ~/src/CVEProject/cvelistV5 --cvss-version=4.0 -o unique-cvss-4-0-vectors.txt
+cvss-vectors extract-cvss-vectors ~/src/CVEProject/cvelistV5 --cvss-version=3.1 -o unique-cvss-3-1-vectors.txt
+cvss-vectors extract-cvss-vectors ~/src/CVEProject/cvelistV5 --cvss-version=3.0 -o unique-cvss-3-0-vectors.txt
+cvss-vectors extract-cvss-vectors ~/src/CVEProject/cvelistV5 --cvss-version=2.0 -o unique-cvss-2-0-vectors.txt
+```
+
+To automatically split the unique CVSS vectors into separate files for each version, use the `--one-file-per-version` flag:
 
 ```sh
 cvss-vectors extract-cvss-vectors ~/src/CVEProject/cvelistV5 --one-file-per-version -o vectors
