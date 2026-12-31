@@ -34,7 +34,7 @@ def print_table(root: str, examples: dict[tuple[str, str], str]):
 
     cve_ids = defaultdict(set)
     for m in read_cve_to_cvss_mappings_from_cvelistv5(root):
-        cve_ids[m.container, m.cvss_version].add(m.cve_id)
+        cve_ids[m.organization_type, m.cvss_version].add(m.cve_id)
 
     print('| Container | CVSS version | Example | CVEs with this vector type |')
     print('|---|---|---|---|')

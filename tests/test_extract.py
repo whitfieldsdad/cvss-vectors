@@ -11,7 +11,7 @@ yaml = pytest.importorskip('yaml')
 from click.testing import CliRunner
 
 from cvss_vectors.cli import main_group
-from cvss_vectors.extractor import read_cve_to_cvss_mappings_from_cvelistv5
+from cvss_vectors.extractor import CveToCvssMapping, read_cve_to_cvss_mappings_from_file
 from vectors import V2_0, V3_1_LOW_COMPLEXITY, V4_0
 
 V2 = {'cvssV2_0': {'version': '2.0', 'vectorString': V2_0}}
@@ -175,12 +175,22 @@ def test_no_matches(repo, output_format):
     assert result.output == ''
 
 
-def test_mappings_include_the_container(repo):
-    mappings = read_cve_to_cvss_mappings_from_cvelistv5(repo, max_workers=1)
+def test_mappings_include_the_organization(tmp_path):
+    path = tmp_path / 'CVE-2024-3000.json'
+    path.write_text(json.dumps({
+        'cveMetadata': {'cveId': 'CVE-2024-3000'},
+        'containers': {
+            'cna': {'providerMetadata': {'orgId': 'cna-id', 'shortName': 'cna-name'}, 'metrics': [V4]},
+            'adp': [
+                {'providerMetadata': {'orgId': 'adp-id', 'shortName': 'adp-name'}, 'metrics': [V3]},
+                # The short name is optional
+                {'providerMetadata': {'orgId': 'other-id'}, 'metrics': [V2]},
+            ],
+        },
+    }))
 
-    assert [(m.cve_id, m.container) for m in mappings] == [
-        ('CVE-2024-10000', 'cna'),
-        ('CVE-2024-2000', 'adp'),
-        ('CVE-2023-1000', 'cna'),
-        ('CVE-2023-1000', 'cna'),
+    assert read_cve_to_cvss_mappings_from_file(path) == [
+        CveToCvssMapping('CVE-2024-3000', '4.0', V4_0, 'cna-id', 'cna-name', 'cna'),
+        CveToCvssMapping('CVE-2024-3000', '3.1', V3_1_LOW_COMPLEXITY, 'adp-id', 'adp-name', 'adp'),
+        CveToCvssMapping('CVE-2024-3000', '2.0', V2_0, 'other-id', None, 'adp'),
     ]

@@ -27,9 +27,11 @@ class CvssVector:
 @dataclass()
 class CveToCvssMapping:
     cve_id: str
-    cvss_vector: str
     cvss_version: str
-    container: str  # 'cna' or 'adp'
+    cvss_vector: str
+    organization_id: Optional[str]
+    organization_name: Optional[str]  # Short name (e.g. palo_alto)
+    organization_type: str  # 'cna' or 'adp'
 
 
 def read_cve_to_cvss_mappings_from_cvelistv5(
@@ -153,17 +155,20 @@ def read_cve_to_cvss_mappings_from_file(path: str, cvss_versions: Optional[Itera
     containers = record.get('containers', {})
 
     mappings = []
-    named_containers = [('cna', containers.get('cna', {})), *(('adp', adp) for adp in containers.get('adp', []))]
-    for name, container in named_containers:
+    typed_containers = [('cna', containers.get('cna', {})), *(('adp', adp) for adp in containers.get('adp', []))]
+    for organization_type, container in typed_containers:
+        provider = container.get('providerMetadata', {})
         for metric in container.get('metrics', []):
             for key in keys:
                 m = metric.get(key)
                 if m:
                     mappings.append(CveToCvssMapping(
                         cve_id=cve_id,
-                        cvss_vector=m['vectorString'],
                         cvss_version=m['version'],
-                        container=name,
+                        cvss_vector=m['vectorString'],
+                        organization_id=provider.get('orgId'),
+                        organization_name=provider.get('shortName'),
+                        organization_type=organization_type,
                     ))
     return mappings
 
