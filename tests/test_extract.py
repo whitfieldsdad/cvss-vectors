@@ -11,6 +11,7 @@ yaml = pytest.importorskip('yaml')
 from click.testing import CliRunner
 
 from cvss_vectors.cli import main_group
+from cvss_vectors.extractor import read_cve_to_cvss_mappings_from_cvelistv5
 from vectors import V2_0, V3_1_LOW_COMPLEXITY, V4_0
 
 V2 = {'cvssV2_0': {'version': '2.0', 'vectorString': V2_0}}
@@ -172,3 +173,14 @@ def test_no_matches(repo, output_format):
 
     assert result.exit_code == 0
     assert result.output == ''
+
+
+def test_mappings_include_the_container(repo):
+    mappings = read_cve_to_cvss_mappings_from_cvelistv5(repo, max_workers=1)
+
+    assert [(m.cve_id, m.container) for m in mappings] == [
+        ('CVE-2024-10000', 'cna'),
+        ('CVE-2024-2000', 'adp'),
+        ('CVE-2023-1000', 'cna'),
+        ('CVE-2023-1000', 'cna'),
+    ]

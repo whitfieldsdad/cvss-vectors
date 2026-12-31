@@ -29,6 +29,7 @@ class CveToCvssMapping:
     cve_id: str
     cvss_vector: str
     cvss_version: str
+    container: str  # 'cna' or 'adp'
 
 
 def read_cve_to_cvss_mappings_from_cvelistv5(
@@ -152,7 +153,8 @@ def read_cve_to_cvss_mappings_from_file(path: str, cvss_versions: Optional[Itera
     containers = record.get('containers', {})
 
     mappings = []
-    for container in [containers.get('cna', {}), *containers.get('adp', [])]:
+    named_containers = [('cna', containers.get('cna', {})), *(('adp', adp) for adp in containers.get('adp', []))]
+    for name, container in named_containers:
         for metric in container.get('metrics', []):
             for key in keys:
                 m = metric.get(key)
@@ -161,6 +163,7 @@ def read_cve_to_cvss_mappings_from_file(path: str, cvss_versions: Optional[Itera
                         cve_id=cve_id,
                         cvss_vector=m['vectorString'],
                         cvss_version=m['version'],
+                        container=name,
                     ))
     return mappings
 
