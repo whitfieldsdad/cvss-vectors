@@ -25,6 +25,38 @@ To set the output format:
 --output-format=markdown
 ```
 
+### Extract unique CVSS vectors from a local copy of [CVEProject/cvelistV5](https://github.com/CVEProject/cvelistV5)
+
+```sh
+cvss-vectors extract-cvss-vectors ~/src/CVEProject/cvelistV5
+```
+
+```sh
+cvss-vectors extract-cvss-vectors ~/src/CVEProject/cvelistV5 -v 4.0 -o vectors.txt
+```
+
+```sh
+cvss-vectors extract-cvss-vectors ~/src/CVEProject/cvelistV5 --one-file-per-version -o vectors
+```
+
+### Extract CVE IDs and their CVSS vectors
+
+Text output has one CVE ID and vector per line, separated by a tab. Other formats also include the CVSS version:
+
+```sh
+cvss-vectors extract-cve-to-cvss-mappings ~/src/CVEProject/cvelistV5 -f csv -o mappings.csv
+```
+
+Use `--no-cves` to leave out the CVE IDs, which gives the same output as `extract-cvss-vectors`.
+
+### Extract the IDs of CVEs with CVSS vectors
+
+For example, to list CVEs with a CVSS 4.0 vector:
+
+```sh
+cvss-vectors extract-cve-ids ~/src/CVEProject/cvelistV5 -v 4.0
+```
+
 ### Expand a CVSS vector from the command line (JSON output, camelCase)
 
 > This matches the original JSON format provided by RedHatProductSecurity/cvss, except that CVSS 4.0 vectors have a version of `4.0` and an uppercase severity
