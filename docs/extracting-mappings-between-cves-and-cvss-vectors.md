@@ -22,10 +22,10 @@ Mappings between CVEs and CVSS vectors are found in one of two locations:
 
 The CNA container is added by the CNA (CVE Numbering Authority) and contains CVSS vectors provided by the CNA for the corresponding CVE.
 
-- [CNA container - CVSS 4.0 vectors](#cna-container---cvss-4-0-vectors)
-- [CNA container - CVSS 3.1 vectors](#cna-container---cvss-3-1-vectors)
-- [CNA container - CVSS 3.0 vectors](#cna-container---cvss-3-0-vectors)
-- [CNA container - CVSS 2.0 vectors](#cna-container---cvss-2-0-vectors)
+- [CNA container - CVSS 4.0 vectors](#cna-container---cvss-40-vectors)
+- [CNA container - CVSS 3.1 vectors](#cna-container---cvss-31-vectors)
+- [CNA container - CVSS 3.0 vectors](#cna-container---cvss-30-vectors)
+- [CNA container - CVSS 2.0 vectors](#cna-container---cvss-20-vectors)
 
 ### CNA container - CVSS 4.0 vectors
 
@@ -215,8 +215,8 @@ The CNA container is added by the CNA (CVE Numbering Authority) and contains CVS
 
 ## ADP container
 
-- [ADP container - CVSS 4.0 vectors](#adp-container---cvss-4-0-vectors)
-- [ADP container - CVSS 3.1 vectors](#adp-container---cvss-3-1-vectors)
+- [ADP container - CVSS 4.0 vectors](#adp-container---cvss-40-vectors)
+- [ADP container - CVSS 3.1 vectors](#adp-container---cvss-31-vectors)
 
 ### ADP container - CVSS 4.0 vectors
 
