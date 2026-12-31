@@ -1,0 +1,28 @@
+[project]
+name = "cvss-vectors"
+version = "0.1.0"
+description = "Expand CVSS 2.0, 3.0, 3.1, and 4.0 vectors into dictionaries"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "cvss>=3.6",
+]
+
+[project.optional-dependencies]
+cli = [
+    "click>=8.0",
+    "polars>=1.38",
+    "pyyaml>=6.0",
+]
+
+[project.scripts]
+cvss-vectors = "cvss_vectors.cli:main_group"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+]
+
+[build-system]
+requires = ["poetry-core>=2.0.0,<3.0.0"]
+build-backend = "poetry.core.masonry.api"
