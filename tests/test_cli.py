@@ -187,3 +187,83 @@ def test_title_case_table():
 
     assert lines[:3] == ['| key | value |', '| --- | --- |', '| CVSS Version | 3.1 |']
     assert '| Attack Vector | network |' in lines
+
+
+@pytest.mark.parametrize('name, output_format', [
+    ('output.csv', 'csv'),
+    ('output.yaml', 'yaml'),
+    ('output.yml', 'yaml'),
+    ('output.json', 'json'),
+    ('output.jsonl', 'jsonl'),
+    ('output.md', 'markdown'),
+    ('output.markdown', 'markdown'),
+    ('output.CSV', 'csv'),
+    # Anything else uses the default
+    ('output', 'json'),
+    ('output.txt', 'json'),
+    ('output.unknown', 'json'),
+])
+def test_output_format_is_inferred_from_the_file_extension(tmp_path, name, output_format):
+    path = tmp_path / name
+
+    assert run(V3_1_LOW_COMPLEXITY, '-o', path).exit_code == 0
+    assert path.read_text() == run(V3_1_LOW_COMPLEXITY, '-f', output_format).output
+
+
+def test_parquet_is_inferred_from_the_file_extension(tmp_path):
+    path = tmp_path / 'output.parquet'
+
+    assert run(V3_1_LOW_COMPLEXITY, '-o', path).exit_code == 0
+    assert pl.read_parquet(path).row(0, named=True) == expand_cvss_vector(V3_1_LOW_COMPLEXITY)
+
+
+def test_output_format_overrides_the_file_extension(tmp_path):
+    path = tmp_path / 'output.csv'
+
+    assert run(V3_1_LOW_COMPLEXITY, '-f', 'yaml', '-o', path).exit_code == 0
+    assert path.read_text() == run(V3_1_LOW_COMPLEXITY, '-f', 'yaml').output
+
+
+def test_no_header_uses_the_inferred_format(tmp_path):
+    assert run(V3_1_LOW_COMPLEXITY, '--no-header', '-o', tmp_path / 'output.csv').exit_code == 0
+    assert run(V3_1_LOW_COMPLEXITY, '--no-header', '-o', tmp_path / 'output.json').exit_code == 2
+
+
+@pytest.fixture
+def input_file(tmp_path):
+    path = tmp_path / 'vectors.txt'
+    path.write_text('\n\n'.join(VECTORS) + '\n')
+    return path
+
+
+def test_input_file(tmp_path, input_file):
+    path = tmp_path / 'output.json'
+
+    assert run('-i', input_file, '-o', path).exit_code == 0
+    assert json.loads(path.read_text()) == [expand_cvss_vector(v) for v in VECTORS]
+
+
+def test_input_file_with_different_keys_per_row(input_file):
+    expected = [expand_cvss_vector(v, include_not_defined=False) for v in VECTORS]
+    columns = list(dict.fromkeys(k for row in expected for k in row))
+
+    csv = run('-i', input_file, '--drop-not-defined', '-f', 'csv').output
+    rows = pl.read_csv(io.StringIO(csv), infer_schema=False).to_dicts()
+    assert rows == [{c: str(row[c]) if c in row else None for c in columns} for row in expected]
+
+    markdown = run('-i', input_file, '--drop-not-defined', '-f', 'markdown').output.splitlines()
+    assert markdown[2:] == [f"| {' | '.join(str(row.get(c, '')) for c in columns)} |" for row in expected]
+
+
+def test_invalid_vectors_in_input_files_include_the_line_number(tmp_path):
+    path = tmp_path / 'vectors.txt'
+    path.write_text(f'{V3_1_LOW_COMPLEXITY}\nnot a vector\n')
+    result = run('-i', path)
+
+    assert result.exit_code == 2
+    assert 'line 2' in result.output
+
+
+def test_input_file_usage_errors(input_file):
+    for args in ([], [V3_1_LOW_COMPLEXITY, '-i', input_file], ['-i', input_file, '--rotate']):
+        assert run(*args).exit_code == 2

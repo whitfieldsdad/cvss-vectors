@@ -1,6 +1,7 @@
 import json
 import os
 import re
+from typing import TextIO
 
 import click
 import polars as pl
@@ -35,6 +36,12 @@ EXTRACT_OUTPUT_FORMATS = {
     'jsonl': 'jsonl',
     'markdown': 'md',
     'parquet': 'parquet',
+}
+
+# Other file extensions that output formats can be inferred from
+EXTENSION_ALIASES = {
+    'yml': 'yaml',
+    'markdown': 'markdown',
 }
 
 # Formats with a header row that can be hidden
@@ -83,7 +90,7 @@ def extract_options(f):
     options = [
         click.argument('repo_path', type=click.Path(exists=True, file_okay=False)),
         click.option('-o', '--output-path', help='Output file, or directory if using --one-file-per-version'),
-        click.option('-f', '--output-format', type=click.Choice(list(EXTRACT_OUTPUT_FORMATS)), default='text', show_default=True),
+        click.option('-f', '--output-format', type=click.Choice(list(EXTRACT_OUTPUT_FORMATS)), help='Default: inferred from the output file extension, or text'),
         click.option('-v', '--cvss-version', 'cvss_versions', type=click.Choice(list(extractor.CVSS_VERSION_KEYS)), multiple=True, help='CVSS version to include (repeatable, default: all)'),
         click.option('--one-file-per-version', is_flag=True, help='Create one output file per version (e.g. cvss-4.0-vectors.txt)'),
         click.option('--max-cves', type=click.IntRange(min=1), help='Max CVEs to read vectors from, latest first (CVEs without matching vectors are skipped)'),
@@ -128,7 +135,7 @@ def extract(
         columns: list[str],
         repo_path: str,
         output_path: str | None,
-        output_format: str,
+        output_format: str | None,
         cvss_versions: tuple[str, ...],
         one_file_per_version: bool,
         max_cves: int | None,
@@ -137,6 +144,11 @@ def extract(
     """
     Write the given columns of each mapping, without duplicate rows
     """
+    if output_format is None:
+        # The output path is a directory when creating one file per version, so it has no file extension
+        output_file = None if one_file_per_version else output_path
+        output_format = infer_output_format(output_file, list(EXTRACT_OUTPUT_FORMATS), default='text')
+
     # Check the options first, since reading every CVE can take a while
     if not os.path.isdir(os.path.join(repo_path, 'cves')):
         raise click.BadParameter(f'{repo_path!r} has no cves directory', param_hint='REPO_PATH')
@@ -187,7 +199,8 @@ def get_unique_rows(mappings: list[extractor.CveToCvssMapping], columns: list[st
 
 
 @main_group.command('expand')
-@click.argument('vector')
+@click.argument('vector', required=False)
+@click.option('-i', '--input-file', type=click.File(encoding='utf-8'), help='Expand a file of vectors into a list, with one vector per line (- for stdin)')
 @click.option('--key-format', type=KeyFormat(), default=SNAKE_CASE if DEFAULT_SNAKECASE else CAMELCASE, help='Format keys like attack_vector (default), attackVector, or "Attack Vector"')
 @click.option('--only-scores', is_flag=True, default=DEFAULT_ONLY_SCORES, help='Only include the version, vector string, and scores')
 @click.option('--include-not-defined/--drop-not-defined', default=DEFAULT_INCLUDE_NOT_DEFINED)
@@ -196,9 +209,10 @@ def get_unique_rows(mappings: list[extractor.CveToCvssMapping], columns: list[st
 @click.option('--rotate', is_flag=True, help='Output one row per entry, with the columns key and value')
 @click.option('--no-header', is_flag=True, help='Omit the header from CSV output, or blank it in Markdown output')
 @click.option('-o', '--output-file')
-@click.option('-f', '--output-format', type=click.Choice(OUTPUT_FORMATS), default='json')
+@click.option('-f', '--output-format', type=click.Choice(OUTPUT_FORMATS), help='Default: inferred from the output file extension, or json')
 def expand_vector(
-        vector: str,
+        vector: str | None,
+        input_file: TextIO | None,
         key_format: str,
         only_scores: bool,
         include_not_defined: bool,
@@ -207,25 +221,36 @@ def expand_vector(
         rotate: bool,
         no_header: bool,
         output_file: str | None,
-        output_format: str):
+        output_format: str | None):
     """
-    Expand a CVSS vector
+    Expand a CVSS vector, or a file of CVSS vectors
     """
+    if (vector is None) == (input_file is None):
+        raise click.UsageError('Provide either VECTOR or -i/--input-file')
+    if rotate and input_file:
+        raise click.UsageError('--rotate cannot be used with -i/--input-file')
+
+    if output_format is None:
+        output_format = infer_output_format(output_file, OUTPUT_FORMATS, default='json')
+
     if no_header and output_format not in HEADER_FORMATS:
         raise click.UsageError(f"--no-header can only be used with: {', '.join(HEADER_FORMATS)}")
 
-    try:
-        expanded = expand_cvss_vector(
-            vector,
-            snake_case=key_format == SNAKE_CASE,
-            title_case=key_format == TITLECASE,
-            only_scores=only_scores,
-            include_not_defined=include_not_defined,
-            lowercase_metric_values=lowercase_metric_values,
-            hyphenate_metric_values=hyphenate_metric_values,
-        )
-    except CVSSError as e:
-        raise click.BadParameter(str(e), param_hint='VECTOR')
+    options = {
+        'snake_case': key_format == SNAKE_CASE,
+        'title_case': key_format == TITLECASE,
+        'only_scores': only_scores,
+        'include_not_defined': include_not_defined,
+        'lowercase_metric_values': lowercase_metric_values,
+        'hyphenate_metric_values': hyphenate_metric_values,
+    }
+    if input_file:
+        expanded = expand_file(input_file, **options)
+    else:
+        try:
+            expanded = expand_cvss_vector(vector, **options)
+        except CVSSError as e:
+            raise click.BadParameter(str(e), param_hint='VECTOR')
 
     try:
         write_output(rotate_dict(expanded) if rotate else expanded, output_file, output_format, header=not no_header)
@@ -233,6 +258,32 @@ def expand_vector(
         if output_file is None:
             raise
         raise click.FileError(output_file, hint=e.strerror or str(e))
+
+
+def expand_file(input_file: TextIO, **options) -> list[dict]:
+    """
+    Expand a file with one vector per line, ignoring blank lines
+    """
+    expanded = []
+    for line_number, line in enumerate(input_file, start=1):
+        vector = line.strip()
+        if vector:
+            try:
+                expanded.append(expand_cvss_vector(vector, **options))
+            except CVSSError as e:
+                raise click.BadParameter(f'line {line_number}: {e}', param_hint='--input-file')
+    return expanded
+
+
+def infer_output_format(output_file: str | None, output_formats: list[str], default: str) -> str:
+    """
+    Infer the output format from a file extension, ignoring case, or use the default if it isn't recognized
+    """
+    if output_file is None:
+        return default
+    extensions = {extension: name for name, extension in EXTRACT_OUTPUT_FORMATS.items()} | EXTENSION_ALIASES
+    output_format = extensions.get(os.path.splitext(output_file)[1].lstrip('.').lower())
+    return output_format if output_format in output_formats else default
 
 
 def rotate_dict(o: dict) -> list[dict]:
@@ -283,7 +334,7 @@ def format_output(data: dict | list[dict], output_format: str, header: bool = Tr
         df = to_dataframe(data)
         # Markdown tables require a header row, so it can be blanked, but not omitted
         columns = df.columns if header else [' ' * len(c) for c in df.columns]
-        rows = [columns, ['---'] * df.width, *df.iter_rows()]
+        rows = [columns, ['---'] * df.width, *df.fill_null('').iter_rows()]
         return '\n'.join(f"| {' | '.join(map(str, row))} |" for row in rows)
     raise ValueError(f'Unsupported output format: {output_format}')
 
@@ -291,7 +342,9 @@ def format_output(data: dict | list[dict], output_format: str, header: bool = Tr
 def to_dataframe(data: dict | list[dict]) -> pl.DataFrame:
     if isinstance(data, list):
         # A column can only have one type, so values are converted to strings
-        return pl.DataFrame([{k: str(v) for k, v in row.items()} for row in data])
+        # Rows can have different keys (e.g. for different CVSS versions), so include every key as a column
+        columns = dict.fromkeys(k for row in data for k in row)
+        return pl.DataFrame({c: [str(row[c]) if c in row else None for row in data] for c in columns})
     return pl.DataFrame([data])
 
 

@@ -194,3 +194,25 @@ def test_mappings_include_the_organization(tmp_path):
         CveToCvssMapping('CVE-2024-3000', '3.1', V3_1_LOW_COMPLEXITY, 'adp-id', 'adp-name', 'adp'),
         CveToCvssMapping('CVE-2024-3000', '2.0', V2_0, 'other-id', None, 'adp'),
     ]
+
+
+@pytest.mark.parametrize('name, output_format', [
+    ('mappings.csv', 'csv'),
+    ('mappings.json', 'json'),
+    ('mappings.md', 'markdown'),
+    ('mappings.txt', 'text'),
+    ('mappings', 'text'),
+    ('mappings.unknown', 'text'),
+])
+def test_output_format_is_inferred_from_the_file_extension(repo, tmp_path, name, output_format):
+    path = tmp_path / name
+
+    assert run_mappings(repo, '-o', path).exit_code == 0
+    assert path.read_text() == run_mappings(repo, '-f', output_format).output
+
+
+def test_output_format_is_not_inferred_from_directories(repo, tmp_path):
+    path = tmp_path / 'vectors.json'
+
+    assert run(repo, '--one-file-per-version', '-o', path).exit_code == 0
+    assert {p.suffix for p in path.iterdir()} == {'.txt'}
