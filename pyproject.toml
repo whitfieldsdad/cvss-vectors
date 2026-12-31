@@ -22,6 +22,11 @@ cvss-vectors = "cvss_vectors.cli:main_group"
 dev = [
     "pytest>=8.0",
 ]
+docs = [
+    "ipykernel>=6.29",
+    "nbclient>=0.10",
+    "pyyaml>=6.0",
+]
 
 [build-system]
 requires = ["poetry-core>=2.0.0,<3.0.0"]

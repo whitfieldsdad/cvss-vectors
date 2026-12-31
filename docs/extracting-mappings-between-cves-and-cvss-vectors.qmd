@@ -1,0 +1,99 @@
+---
+format:
+  gfm:
+    wrap: preserve
+execute:
+  echo: false
+  daemon: false
+jupyter: python3
+---
+
+<!-- Generated from extracting-mappings-between-cves-and-cvss-vectors.qmd: edit that file instead. See DEVELOPERS.md. -->
+
+```{python}
+import os
+
+import cve_records
+
+ROOT = os.path.expanduser(os.environ.get('CVELISTV5_PATH', '~/src/CVEProject/cvelistV5'))
+```
+
+# Extracting mappings between CVEs and CVSS vectors
+
+In [CVEProject/cvelistV5](https://github.com/CVEProject/cvelistV5), mappings between CVEs and CVSS vectors are found in one of two locations:
+
+- [CNA container](#cna-container): added by CNA (CVE Numbering Authority) 
+- [ADP container](#adp-container): added by ADP (Automated Data Provider) (e.g. CISA ADP [Vulnrichment](https://github.com/cisagov/vulnrichment)) 
+
+```{python}
+#| output: asis
+cve_records.print_table(ROOT, examples={
+    ('cna', '4.0'): 'CVE-2025-5777 (Citrix NetScaler)',
+    ('cna', '3.1'): 'CVE-2024-3400 (Palo Alto PAN-OS)',
+    ('cna', '3.0'): 'CVE-2025-9491 (Windows LNK files, from ZDI)',
+    ('cna', '2.0'): 'CVE-2014-0883 (IBM Power HMC)',
+    ('adp', '4.0'): 'CVE-2025-9491 (Windows LNK files, from CISA)',
+    ('adp', '3.1'): 'CVE-2021-44228 (Apache Log4j, from CISA)',
+})
+```
+
+```{python}
+#| output: asis
+cve_records.print_build_note(ROOT)
+```
+
+## CNA container
+
+The CNA container is added by the CNA (CVE Numbering Authority) and contains CVSS vectors provided by the CNA for the corresponding CVE.
+
+- [CNA container - CVSS 4.0 vectors](#cna-container---cvss-40-vectors)
+- [CNA container - CVSS 3.1 vectors](#cna-container---cvss-31-vectors)
+- [CNA container - CVSS 3.0 vectors](#cna-container---cvss-30-vectors)
+- [CNA container - CVSS 2.0 vectors](#cna-container---cvss-20-vectors)
+
+### CNA container - CVSS 4.0 vectors
+
+```{python}
+#| output: asis
+cve_records.print_example(ROOT, 'CVE-2025-5777', 'cna', '4.0')
+```
+
+### CNA container - CVSS 3.1 vectors
+
+```{python}
+#| output: asis
+cve_records.print_example(ROOT, 'CVE-2024-3400', 'cna', '3.1', extra_keys=['timeline'])
+```
+
+### CNA container - CVSS 3.0 vectors
+
+```{python}
+#| output: asis
+cve_records.print_example(ROOT, 'CVE-2025-9491', 'cna', '3.0')
+```
+
+### CNA container - CVSS 2.0 vectors
+
+```{python}
+#| output: asis
+cve_records.print_example(ROOT, 'CVE-2014-0883', 'cna', '2.0')
+```
+
+## ADP container
+
+- [ADP container - CVSS 4.0 vectors](#adp-container---cvss-40-vectors)
+- [ADP container - CVSS 3.1 vectors](#adp-container---cvss-31-vectors)
+
+### ADP container - CVSS 4.0 vectors
+
+```{python}
+#| output: asis
+cve_records.print_example(ROOT, 'CVE-2025-9491', 'adp', '4.0')
+```
+
+### ADP container - CVSS 3.1 vectors
+
+```{python}
+#| output: asis
+cve_records.print_example(ROOT, 'CVE-2021-44228', 'adp', '3.1', extra_keys=['timeline'])
+```

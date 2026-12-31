@@ -38,3 +38,19 @@ uv run pytest        # uv
 poetry run pytest    # Poetry
 pytest               # pip, with the virtual environment active
 ```
+
+## Building the docs
+
+[docs/extracting-mappings-between-cves-and-cvss-vectors.md](docs/extracting-mappings-between-cves-and-cvss-vectors.md) is generated from the `.qmd` file next to it. Edit the `.qmd` file, not the `.md` file, then render it and commit both.
+
+This requires [uv](https://docs.astral.sh/uv/), [Quarto](https://quarto.org/docs/get-started/) and a local clone of [CVEProject/cvelistV5](https://github.com/CVEProject/cvelistV5). Every CVE record is read, so update the clone first to get the latest counts.
+
+```sh
+make docs
+```
+
+The clone is expected at `~/src/CVEProject/cvelistV5`. To use another location:
+
+```sh
+make docs CVELISTV5_PATH=/path/to/cvelistV5
+```
