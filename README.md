@@ -4,6 +4,56 @@ Converts CVSS 2.0, 3.0, 3.1, and 4.0 vectors into dictionaries.
 
 Wraps [RedHatProductSecurity/cvss](https://github.com/RedHatProductSecurity/cvss).
 
+> This project is experimental, so its options and output may change.
+
+## Features
+
+- Expand CVSS vectors into dictionaries
+- Serialize those dictionaries into various output formats (JSON, JSONL, YAML, CSV, Parquet, Markdown)
+- [Extract unique CVSS vectors](#extract-unique-cvss-vectors-from-a-local-copy-of-cveproject-cvelistv5) from a local copy of [CVEProject/cvelistV5](https://github.com/CVEProject/cvelistV5)
+
+## Installation
+
+Requires Python 3.12 or newer. This project isn't published to PyPI, so install it directly from GitHub.
+
+### Command line tool
+
+To make the `cvss-vectors` command available everywhere, use [uv](https://docs.astral.sh/uv/):
+
+```sh
+uv tool install 'cvss-vectors[cli] @ git+https://github.com/whitfieldsdad/cvss-vectors.git'
+```
+
+Or [pipx](https://pipx.pypa.io/):
+
+```sh
+pipx install --python python3.12 'cvss-vectors[cli] @ git+https://github.com/whitfieldsdad/cvss-vectors.git'
+```
+
+If the command isn't found afterwards, run `uv tool update-shell` or `pipx ensurepath`, then restart your shell.
+
+### Python library
+
+To add `cvss_vectors` to your own project, use uv:
+
+```sh
+uv add 'cvss-vectors @ git+https://github.com/whitfieldsdad/cvss-vectors.git'
+```
+
+Or [Poetry](https://python-poetry.org/):
+
+```sh
+poetry add 'git+https://github.com/whitfieldsdad/cvss-vectors.git'
+```
+
+Or pip:
+
+```sh
+pip install 'cvss-vectors @ git+https://github.com/whitfieldsdad/cvss-vectors.git'
+```
+
+To work on the project itself, see [DEVELOPERS.md](DEVELOPERS.md).
+
 ## Usage (command line)
 
 Throughout this guide, the following commands are considered equivalent:
