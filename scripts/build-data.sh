@@ -32,6 +32,11 @@ fi
 uv run --project "$git_dir" cvss-vectors extract-cvss-vectors "$cves_dir" --output-path="${data_dir}/cvss-vectors.txt"
 uv run --project "$git_dir" cvss-vectors extract-cvss-vectors "$cves_dir" --one-file-per-version --output-format=text --output-path="$data_dir"
 
+# Sort the vectors so that the files only change when the vectors do
+for path in "$data_dir"/cvss-vectors.txt "$data_dir"/cvss-{2.0,3.0,3.1,4.0}-vectors.txt; do
+    LC_ALL=C sort -o "$path" "$path"
+done
+
 # Expand all unique CVSS vectors
 # - CVSS 4.0: data/expanded-cvss-4.0-vectors.json
 # - CVSS 3.1: data/expanded-cvss-3.1-vectors.json
